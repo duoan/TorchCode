@@ -29,6 +29,7 @@ assert torch.allclose(col_means, torch.zeros(4), atol=1e-5), f'Column means not 
             "name": "Training mode — numerical correctness and running stats update",
             "code": """
 import torch
+import torch.nn.functional as F
 torch.manual_seed(0)
 x = torch.randn(16, 8)
 gamma = torch.randn(8)
@@ -36,25 +37,21 @@ beta = torch.randn(8)
 running_mean = torch.zeros(8)
 running_var = torch.ones(8)
 momentum = 0.1
+# F.batch_norm updates running stats in place during training
+ref_mean = running_mean.clone()
+ref_var = running_var.clone()
 out = {fn}(x, gamma, beta, running_mean, running_var, momentum=momentum, training=True)
-
-# Reference using batch stats
-mean = x.mean(dim=0)
-var = x.var(dim=0, unbiased=False)
-ref = gamma * (x - mean) / torch.sqrt(var + 1e-5) + beta
+ref = F.batch_norm(x, ref_mean, ref_var, gamma, beta, training=True, momentum=momentum, eps=1e-5)
 assert torch.allclose(out, ref, atol=1e-4), 'Value mismatch'
-
-# Running stats should have moved toward batch stats
-expected_mean = (1 - momentum) * torch.zeros_like(mean) + momentum * mean
-expected_var = (1 - momentum) * torch.ones_like(var) + momentum * var
-assert torch.allclose(running_mean, expected_mean, atol=1e-6), 'running_mean not updated correctly'
-assert torch.allclose(running_var, expected_var, atol=1e-6), 'running_var not updated correctly'
+assert torch.allclose(running_mean, ref_mean, atol=1e-6), 'running_mean not updated correctly'
+assert torch.allclose(running_var, ref_var, atol=1e-6), 'running_var not updated correctly'
 """,
         },
         {
             "name": "Inference mode — uses running statistics",
             "code": """
 import torch
+import torch.nn.functional as F
 torch.manual_seed(0)
 x = torch.randn(4, 8)
 gamma = torch.randn(8)
@@ -65,7 +62,7 @@ running_mean = torch.randn(8)
 running_var = torch.rand(8) + 0.5  # positive
 
 out = {fn}(x, gamma, beta, running_mean.clone(), running_var.clone(), training=False)
-ref = gamma * (x - running_mean) / torch.sqrt(running_var + 1e-5) + beta
+ref = F.batch_norm(x, running_mean.clone(), running_var.clone(), gamma, beta, training=False, eps=1e-5)
 assert torch.allclose(out, ref, atol=1e-4), 'Inference should use running stats'
 """,
         },
