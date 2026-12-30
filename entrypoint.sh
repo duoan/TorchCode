@@ -23,17 +23,31 @@ for f in "$SOLUTIONS_DIR"/*.ipynb; do
     cp -f "$f" "$NOTEBOOKS_DIR/$(basename "$f")"
 done
 
+# Whoever can use Jupyter has a shell, so keep its defaults: a login token (random,
+# or $JUPYTER_TOKEN if set), same-origin requests only, and XSRF checks.
+AUTH_ARGS=()
+FRAME_ANCESTORS="'self'"
+if [ -n "${SPACE_ID:-}" ]; then
+    # Hugging Face sets SPACE_ID. The Space is a public demo shown in an iframe on
+    # huggingface.co: visitors have no token, and the browser may block cookies.
+    AUTH_ARGS=(
+        --NotebookApp.token=''
+        --NotebookApp.password=''
+        --ServerApp.allow_origin='*'
+        --ServerApp.disable_check_xsrf=True
+    )
+    FRAME_ANCESTORS="*"
+fi
+CSP="frame-ancestors $FRAME_ANCESTORS; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"
+
 echo "✅ Notebooks ready — launching JupyterLab"
 exec jupyter lab \
     --ip=0.0.0.0 \
     --port="${PORT:-8888}" \
     --no-browser \
     --allow-root \
-    --NotebookApp.token='' \
-    --NotebookApp.password='' \
-    --ServerApp.tornado_settings='{"headers": {"Content-Security-Policy": "frame-ancestors *; style-src '"'"'self'"'"' '"'"'unsafe-inline'"'"' https://fonts.googleapis.com; font-src '"'"'self'"'"' https://fonts.gstatic.com"}}' \
-    --ServerApp.allow_origin='*' \
-    --ServerApp.disable_check_xsrf=True \
+    "${AUTH_ARGS[@]}" \
+    --ServerApp.tornado_settings="{\"headers\": {\"Content-Security-Policy\": \"$CSP\"}}" \
     --LabApp.news_url='' \
     --LabApp.default_url='/doc/tree/00_welcome.ipynb' \
     --notebook-dir="$NOTEBOOKS_DIR"

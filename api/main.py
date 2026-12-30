@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel
 import sys
 import os
@@ -13,14 +14,18 @@ from api.parser import get_all_templates
 
 app = FastAPI(title="TorchCode UI Backend")
 
-# Allow CORS for local frontend development
+# /api/submit runs the submitted code on this machine, so other web sites must not
+# reach it. CORS allows only the local frontend; the Host check stops DNS rebinding.
+# FastAPI >= 0.132 also rejects bodies without a JSON content type, which browsers
+# would otherwise send cross-origin without a CORS preflight.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 
 # Load templates on startup
 TEMPLATES = get_all_templates()

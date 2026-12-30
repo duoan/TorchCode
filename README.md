@@ -85,8 +85,10 @@ hint("relu")       # show a hint
 ### Option 1 — Pull the pre-built image (fastest)
 
 ```bash
-docker run -p 8888:8888 -e PORT=8888 ghcr.io/duoan/torchcode:latest
+docker run -p 127.0.0.1:8888:8888 -e PORT=8888 ghcr.io/duoan/torchcode:latest
 ```
+
+Then open the `http://127.0.0.1:8888/...?token=...` login URL it prints. To choose the token yourself, add `-e JUPYTER_TOKEN=<secret>`.
 
 If the registry image is unavailable for your platform, use Option 2 instead. This is the common path on Apple Silicon / `arm64`.
 
@@ -98,7 +100,7 @@ make run
 
 `make run` will try the prebuilt image first and automatically fall back to a local build when needed.
 
-Open **<http://localhost:8888>** — that's it. Works with both Docker and Podman (auto-detected).
+Open the login URL it prints (`http://localhost:8888/?token=...`) — that's it. Works with both Docker and Podman (auto-detected).
 
 ### Option 3 — Standalone Web UI (Next.js + FastAPI)
 
@@ -277,7 +279,7 @@ Single container. Single port. No database. No frontend framework. No GPU.
 ## 🛠️ Commands
 
 ```bash
-make run    # Build & start (http://localhost:8888)
+make run    # Build & start (prints the login URL)
 make stop   # Stop the container
 make clean  # Stop + remove volumes + reset all progress
 ```
