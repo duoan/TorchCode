@@ -15,6 +15,20 @@ CONTAINER ?= $(shell \
 		echo "docker"; \
 	fi)
 
+# Jupyter requires a login token: wait for the server, then print the login URL.
+PRINT_URL = \
+	for _ in $$(seq 30); do \
+		token="$$( $(COMPOSE) exec -T torchcode jupyter server list 2>/dev/null \
+			| sed -n 's/.*[?&]token=\([^ &]*\).*/\1/p' | head -n 1 )"; \
+		[ -z "$$token" ] || break; \
+		sleep 1; \
+	done; \
+	if [ -n "$$token" ]; then \
+		echo "   Open http://localhost:8888/?token=$$token"; \
+	else \
+		echo "   Find the login URL with: $(COMPOSE) logs torchcode"; \
+	fi
+
 .PHONY: run run-build stop clean setup-local badges
 
 run:
@@ -40,7 +54,7 @@ run:
 	fi
 	@echo ""
 	@echo "🔥 TorchCode is running!"
-	@echo "   Open http://localhost:8888"
+	@$(PRINT_URL)
 	@echo ""
 
 run-build:
@@ -48,7 +62,7 @@ run-build:
 	$(COMPOSE) up --build -d
 	@echo ""
 	@echo "🔥 TorchCode is running (local build)!"
-	@echo "   Open http://localhost:8888"
+	@$(PRINT_URL)
 	@echo ""
 
 stop:

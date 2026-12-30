@@ -4,7 +4,7 @@ services:
     build: .
     user: root
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
     environment:
       - PORT=8888
     volumes:
